@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "task-tracker-cli"
+version = "1.0.0"
+description = "CLI-утилита для фильтрации и анализа задач (Task Tracker)"
+requires-python = ">=3.9"
+
+[tool.setuptools.packages.find]
+where = ["src"]
