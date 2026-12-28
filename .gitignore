@@ -4,3 +4,8 @@ __pycache__/
 .vscode/
 data/output.*
 data/app.log
+
+# профилирование
+*.prof
+*.out
+profile_*.txt
