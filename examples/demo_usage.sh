@@ -6,7 +6,7 @@ python main.py --help
 # режим process: фильтры по приоритету и статусу
 python main.py -i data/input.json -m process --min-priority 4 --status open
 
-# режим process с подробным выводом (промежуточные результаты фильтров)
+# режим process с подробным выводом (DEBUG: шаги каждого фильтра в консоли)
 python main.py -i data/input.json -m process --min-priority 4 \
     --status open --days-left 5 -v
 
