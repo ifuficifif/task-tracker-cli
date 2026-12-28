@@ -1,0 +1,17 @@
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(2)<module>()
+-> """баг_для_Closure_2.ipynb
+(Pdb) Breakpoint 1 at /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py:31
+(Pdb) ============================================================
+Тестирование багнутого скрипта (Closure_2)
+============================================================
+
+--- Тест 1: Приоритет >= 5 ---
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(31)priority_filter()
+-> return [t for t in tasks if t.get('priority', 0) <= min_priority]
+(Pdb) 5
+(Pdb) [('Написать отчёт', 5), ('Исправить баг', 7), ('Обновить документацию', 3), ('Провести код-ревью', 5), ('Подготовить релиз', 9), ('Задача без дедлайна', 4)]
+(Pdb) [(5, True), (7, False), (3, True), (5, True), (9, False), (4, True)]
+(Pdb) --Return--
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(31)priority_filter()->[{'days_left': 3, 'priority': 5, 'status': 'open ', 'title': 'Написать отчёт'}, {'days_left': 5, 'priority': 3, 'status': 'done', 'title': 'Обновить документацию'}, {'days_left': 3, 'priority': 5, 'status': 'open', 'title': 'Провести код-ревью'}, {'priority': 4, 'status': 'open', 'title': 'Задача без дедлайна'}]
+-> return [t for t in tasks if t.get('priority', 0) <= min_priority]
+(Pdb) 

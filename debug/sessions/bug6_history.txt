@@ -1,0 +1,36 @@
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(2)<module>()
+-> """баг_для_Closure_2.ipynb
+(Pdb) Breakpoint 1 at /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py:117
+(Pdb) ============================================================
+Тестирование багнутого скрипта (Closure_2)
+============================================================
+
+--- Тест 1: Приоритет >= 5 ---
+Задач с приоритетом >= 5: 4 (ожидаем 3)
+
+--- Тест 2: Статус 'open' ---
+Задач со статусом 'open': 4 (ожидаем 5)
+
+--- Тест 3: Дедлайн <= 3 дня ---
+Упало с KeyError: 'days_left'
+
+--- Тест 4: Порядок конвейера ---
+Результат: 2 задач
+
+--- Тест 5: Независимость данных ---
+Внешний список изменился. В доске задач: 7 (ожидаем 6)
+
+--- Тест 6: История ---
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(117)__call__()
+-> self._tasks = filter_func(self._tasks)
+(Pdb) []
+(Pdb) > /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(118)__call__()
+-> name = getattr(filter_func, '__name__', str(filter_func))
+(Pdb) --Return--
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(118)__call__()->None
+-> name = getattr(filter_func, '__name__', str(filter_func))
+(Pdb) 'priority_filter(>=5)'
+(Pdb) []
+(Pdb) > /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(227)<module>()
+-> print(f"История: {board2.history()} (ожидаем непустой список)")
+(Pdb) 

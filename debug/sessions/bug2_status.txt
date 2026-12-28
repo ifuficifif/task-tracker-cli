@@ -1,0 +1,16 @@
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(2)<module>()
+-> """баг_для_Closure_2.ipynb
+(Pdb) Breakpoint 1 at /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py:39
+(Pdb) ============================================================
+Тестирование багнутого скрипта (Closure_2)
+============================================================
+
+--- Тест 1: Приоритет >= 5 ---
+Задач с приоритетом >= 5: 4 (ожидаем 3)
+
+--- Тест 2: Статус 'open' ---
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(39)status_filter()
+-> return [t for t in tasks if t.get('status', '') == status]
+(Pdb) 'open'
+(Pdb) [('Написать отчёт', "'open '", False), ('Исправить баг', "'open'", True), ('Обновить документацию', "'done'", False), ('Провести код-ревью', "'open'", True), ('Подготовить релиз', "'open'", True), ('Задача без дедлайна', "'open'", True)]
+(Pdb) 

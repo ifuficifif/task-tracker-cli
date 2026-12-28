@@ -1,0 +1,29 @@
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(2)<module>()
+-> """баг_для_Closure_2.ipynb
+(Pdb) Breakpoint 1 at /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py:47
+(Pdb) ============================================================
+Тестирование багнутого скрипта (Closure_2)
+============================================================
+
+--- Тест 1: Приоритет >= 5 ---
+Задач с приоритетом >= 5: 4 (ожидаем 3)
+
+--- Тест 2: Статус 'open' ---
+Задач со статусом 'open': 4 (ожидаем 5)
+
+--- Тест 3: Дедлайн <= 3 дня ---
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(47)deadline_filter()
+-> return [t for t in tasks if t['days_left'] <= days_left]
+(Pdb) 3
+(Pdb) ['Задача без дедлайна']
+(Pdb) KeyError: 'days_left'
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(47)deadline_filter()
+-> return [t for t in tasks if t['days_left'] <= days_left]
+(Pdb)   /usr/local/lib/python3.13/bdb.py(680)run()
+-> exec(cmd, globals, locals)
+  <string>(1)<module>()
+  /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(206)<module>()
+-> result = df(TASKS)
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(47)deadline_filter()
+-> return [t for t in tasks if t['days_left'] <= days_left]
+(Pdb) 

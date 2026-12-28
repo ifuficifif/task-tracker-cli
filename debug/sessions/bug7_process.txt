@@ -1,0 +1,40 @@
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(2)<module>()
+-> """баг_для_Closure_2.ipynb
+(Pdb) Breakpoint 1 at /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py:153
+(Pdb) ============================================================
+Тестирование багнутого скрипта (Closure_2)
+============================================================
+
+--- Тест 1: Приоритет >= 5 ---
+Задач с приоритетом >= 5: 4 (ожидаем 3)
+
+--- Тест 2: Статус 'open' ---
+Задач со статусом 'open': 4 (ожидаем 5)
+
+--- Тест 3: Дедлайн <= 3 дня ---
+Упало с KeyError: 'days_left'
+
+--- Тест 4: Порядок конвейера ---
+Результат: 2 задач
+
+--- Тест 5: Независимость данных ---
+Внешний список изменился. В доске задач: 7 (ожидаем 6)
+
+--- Тест 6: История ---
+История: [] (ожидаем непустой список)
+
+--- Тест 7: Конвейер ---
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(153)process()
+-> for f in self._filters:
+(Pdb) > /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(154)process()
+-> name = getattr(f, '__name__', str(f))
+(Pdb) > /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(155)process()
+-> current = f(current)
+(Pdb) > /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(156)process()
+-> print(f"[{name}] осталось задач: {len(current)}")
+(Pdb) [priority_filter(>=5)] осталось задач: 5
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(157)process()
+-> return current
+(Pdb) (2, 5)
+(Pdb) ['priority_filter(>=5)', "status_filter('open')"]
+(Pdb) 

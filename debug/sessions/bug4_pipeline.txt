@@ -1,0 +1,26 @@
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(2)<module>()
+-> """баг_для_Closure_2.ipynb
+(Pdb) Breakpoint 1 at /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py:56
+(Pdb) ============================================================
+Тестирование багнутого скрипта (Closure_2)
+============================================================
+
+--- Тест 1: Приоритет >= 5 ---
+Задач с приоритетом >= 5: 4 (ожидаем 3)
+
+--- Тест 2: Статус 'open' ---
+Задач со статусом 'open': 4 (ожидаем 5)
+
+--- Тест 3: Дедлайн <= 3 дня ---
+Упало с KeyError: 'days_left'
+
+--- Тест 4: Порядок конвейера ---
+> /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(56)pipeline()
+-> for f in reversed(filters):
+(Pdb) ['priority_filter(>=5)', "status_filter('open')"]
+(Pdb) > /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(57)pipeline()
+-> result = f(result)
+(Pdb) > /home/claude/work/task-tracker-cli/debug/closure_2_buggy.py(56)pipeline()
+-> for f in reversed(filters):
+(Pdb) "status_filter('open')"
+(Pdb) 
