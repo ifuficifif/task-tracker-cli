@@ -1,7 +1,6 @@
 """Дымовые тесты декораторов."""
 
-import contextlib
-import io
+import logging
 import sys
 import unittest
 from pathlib import Path
@@ -13,17 +12,30 @@ from tasktracker.decorators import count_calls, log_calls, retry  # noqa: E402
 
 
 class TestDecorators(unittest.TestCase):
-    def test_log_calls_prints_and_returns(self):
+    def test_log_calls_logs_debug_and_returns(self):
         @log_calls
         def add(a, b):
             return a + b
 
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
+        with self.assertLogs("tasktracker.decorators.tools",
+                             level=logging.DEBUG) as cm:
             result = add(3, 5)
         self.assertEqual(result, 8)
-        self.assertIn("функция:add", buf.getvalue())
-        self.assertIn("результат:8", buf.getvalue())
+        self.assertEqual(cm.records[0].levelname, "DEBUG")
+        text = cm.output[0]
+        self.assertIn("add", text)
+        self.assertIn("результат: 8", text)
+
+    def test_log_calls_logs_error_and_reraises(self):
+        @log_calls
+        def boom():
+            raise ValueError("плохо")
+
+        with self.assertLogs("tasktracker.decorators.tools",
+                             level=logging.DEBUG) as cm:
+            with self.assertRaises(ValueError):
+                boom()
+        self.assertIn("завершилась ошибкой", cm.output[0])
 
     def test_count_calls(self):
         @count_calls

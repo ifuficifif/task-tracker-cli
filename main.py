@@ -8,10 +8,9 @@
 """
 
 import argparse
-import functools
 import json
+import logging
 import sys
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
@@ -27,9 +26,12 @@ from tasktracker import (  # noqa: E402
     create_status_filter,
 )
 from tasktracker.factories import Task, TaskFilter  # noqa: E402
+from tasktracker.logger import setup_logging  # noqa: E402
 
 DEFAULT_OUTPUT = "data/output.json"
 LOG_PATH = Path(__file__).resolve().parent / "data" / "app.log"
+
+logger = logging.getLogger("tasktracker.main")
 
 EXIT_OK = 0
 EXIT_INPUT_ERROR = 1
@@ -53,42 +55,14 @@ EPILOG = """примеры:
 3 - неверный формат данных
 """
 
-_log_state = {"warned": False}
-
-
 class DataFormatError(ValueError):
     """Входной файл имеет неверный формат или структуру."""
 
 
-def write_log(level: str, message: str) -> None:
-    """Дописывает строку в журнал: [YYYY-MM-DD HH:MM:SS] [LEVEL] сообщение.
-
-    Если журнал недоступен для записи, утилита продолжает работу и один
-    раз сообщает об этом в stderr.
-    """
-    stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    try:
-        LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with LOG_PATH.open("a", encoding="utf-8") as file:
-            file.write(f"[{stamp}] [{level}] {message}\n")
-    except OSError as error:
-        if not _log_state["warned"]:
-            _log_state["warned"] = True
-            print(f"Предупреждение: журнал недоступен: {error}",
-                  file=sys.stderr)
-
-
-def warn(message: str) -> None:
-    """Выводит предупреждение в stderr и пишет его в журнал."""
-    print(f"Предупреждение: {message}", file=sys.stderr)
-    write_log("WARNING", message)
-
-
 def fail(message: str, code: int) -> int:
-    """Сообщает об ошибке (stderr и журнал) и возвращает код выхода."""
-    print(f"Ошибка: {message}", file=sys.stderr)
-    write_log("ERROR", message)
-    write_log("INFO", f"Завершено с кодом {code}")
+    """Сообщает об ошибке (консоль и журнал) и возвращает код выхода."""
+    logger.error(message)
+    logger.info("Завершено с кодом %d", code)
     return code
 
 
@@ -117,7 +91,8 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "-v", "--verbose", action="store_true",
-        help="подробный вывод: промежуточные результаты каждого фильтра",
+        help="подробный вывод: сообщения уровня DEBUG в консоли "
+             "(без флага - только INFO, WARNING и ERROR)",
     )
     parser.add_argument(
         "--min-priority", type=int, default=None,
@@ -190,19 +165,6 @@ def save_data(path: Path, data: list[Task]) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def with_logging(filter_: TaskFilter) -> TaskFilter:
-    """Оборачивает фильтр: после применения пишет в журнал объём данных."""
-
-    @functools.wraps(filter_)
-    def wrapper(tasks: list[Task]) -> list[Task]:
-        result = filter_(tasks)
-        write_log("INFO", f"Применён фильтр {filter_.__name__}: "
-                          f"было {len(tasks)}, осталось {len(result)}")
-        return result
-
-    return wrapper
-
-
 def build_filters(args: argparse.Namespace) -> list[TaskFilter]:
     """Собирает фильтры из фабрик по заданным пользователем аргументам."""
     filters: list[TaskFilter] = []
@@ -212,7 +174,7 @@ def build_filters(args: argparse.Namespace) -> list[TaskFilter]:
         filters.append(create_status_filter(args.status))
     if args.days_left is not None:
         filters.append(create_deadline_filter(args.days_left))
-    return [with_logging(filter_) for filter_ in filters]
+    return filters
 
 
 def mode_process(data: list[Task],
@@ -220,9 +182,9 @@ def mode_process(data: list[Task],
     """Прогоняет данные через конвейер фильтров (TaskPipeline)."""
     filters = build_filters(args)
     if not filters:
-        warn("фильтры не заданы - возвращаю исходные данные")
+        logger.warning("фильтры не заданы - возвращаю исходные данные")
         return data
-    return TaskPipeline(filters).process(data, verbose=args.verbose)
+    return TaskPipeline(filters).process(data)
 
 
 def mode_analyze(data: list[Task],
@@ -232,12 +194,11 @@ def mode_analyze(data: list[Task],
     board = TaskBoard(data)
     result = data
     if not filters:
-        warn("фильтры не заданы - возвращаю исходные данные")
+        logger.warning("фильтры не заданы - возвращаю исходные данные")
     for filter_ in filters:
         result = board(filter_)
-        if args.verbose:
-            print(f"после {filter_.__name__}: {len(board)} задач")
-    write_log("INFO", f"История операций: {board.history()}")
+        logger.debug("после %s: %d задач", filter_.__name__, len(board))
+    logger.debug("История операций: %s", board.history())
     print("История операций:", board.history())
     print("Размер доски:", len(board))
     print("Первые задачи:")
@@ -249,7 +210,7 @@ def mode_stats(data: list[Task],
                args: argparse.Namespace) -> None:
     """Выводит сводную статистику по задачам."""
     info = TaskBoard(data).summary()
-    write_log("INFO", f"Статистика рассчитана для {info['count']} задач")
+    logger.info("Статистика рассчитана для %d задач", info["count"])
     print("Количество задач:", info["count"])
     print("По статусам:", info["statuses"])
     print("Приоритет (мин / макс / средний):",
@@ -269,10 +230,11 @@ MODES = {
 def main(argv: Optional[list[str]] = None) -> int:
     """Точка входа: связывает все части и возвращает код выхода."""
     args = parse_args(argv)
-    write_log("INFO", f"Запуск tasktracker {__version__}")
-    write_log("INFO", "Аргументы: " + ", ".join(
+    setup_logging(LOG_PATH, args.verbose)
+    logger.info("Запуск tasktracker %s", __version__)
+    logger.debug("Аргументы: %s", ", ".join(
         f"{key}={value}" for key, value in vars(args).items()))
-    write_log("INFO", f"Режим работы: {args.mode}")
+    logger.debug("Режим работы: %s", args.mode)
 
     input_path = Path(args.input)
     try:
@@ -292,13 +254,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         return fail(f"не удалось прочитать файл {input_path}: {error}",
                     EXIT_INPUT_ERROR)
 
-    write_log("INFO", f"Загружен файл: {input_path} ({size} символов, "
-                      f"задач: {len(data)})")
-    if args.verbose:
-        print(f"Загружено задач: {len(data)} из {input_path}")
+    logger.info("Загружен файл: %s (%d символов, задач: %d)",
+                input_path, size, len(data))
     if not data:
-        warn(f"во входном файле нет задач: {input_path} - "
-             "продолжаю с пустыми данными")
+        logger.warning("во входном файле нет задач: %s - "
+                       "продолжаю с пустыми данными", input_path)
 
     result = MODES[args.mode](data, args)
 
@@ -312,11 +272,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         except OSError as error:
             return fail(f"не удалось записать файл {output_path}: {error}",
                         EXIT_WRITE_ERROR)
-        write_log("INFO", f"Результат сохранён: {output_path} "
-                          f"({len(result)} задач)")
-        print(f"Результат сохранён: {output_path} ({len(result)} задач)")
+        logger.info("Результат сохранён: %s (%d задач)",
+                    output_path, len(result))
 
-    write_log("INFO", "Завершено успешно")
+    logger.info("Завершено успешно")
     return EXIT_OK
 
 

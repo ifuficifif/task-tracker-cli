@@ -1,17 +1,25 @@
 """Декораторы для функций обработки задач."""
 
 import functools
+import logging
 from typing import Any, Callable
+
+logger = logging.getLogger(__name__)
 
 
 def log_calls(func: Callable[..., Any]) -> Callable[..., Any]:
-    """Выводит в консоль имя функции, аргументы и результат каждого вызова."""
+    """Пишет в журнал (DEBUG) имя функции, аргументы и результат вызова."""
 
     @functools.wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
-        result = func(*args, **kwargs)
-        print(f"функция:{func.__name__},аргументы:{args, kwargs}",
-              f"результат:{result}")
+        try:
+            result = func(*args, **kwargs)
+        except Exception as error:
+            logger.debug("функция: %s завершилась ошибкой: %r",
+                         func.__name__, error)
+            raise
+        logger.debug("функция: %s, аргументы: %s, результат: %s",
+                     func.__name__, (args, kwargs), result)
         return result
 
     return wrapper
@@ -37,19 +45,23 @@ def retry(times: int = 3,
           ) -> Decorator:
     """Повторяет вызов до times раз при исключениях типов exceptions.
 
-    По умолчанию повторяет при любом Exception, как в ЛР 8. Если все
-    попытки неудачны, пробрасывает последнее исключение.
+    По умолчанию повторяет при любом Exception, как в ЛР 8. Каждая
+    неудачная попытка пишется в журнал (WARNING). Если все попытки
+    неудачны, пробрасывает последнее исключение.
     """
 
     def decorater(func: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             error = None
-            for _ in range(times):
+            for attempt in range(1, times + 1):
                 try:
                     return func(*args, **kwargs)
                 except exceptions as e:
                     error = e
+                    logger.warning("функция: %s, попытка %d из %d "
+                                   "не удалась: %r",
+                                   func.__name__, attempt, times, e)
             raise error
 
         return wrapper

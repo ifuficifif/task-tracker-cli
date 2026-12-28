@@ -1,8 +1,11 @@
 """Класс-конвейер TaskPipeline: последовательное применение фильтров."""
 
+import logging
 from collections.abc import Iterator
 
 from ..factories import Task, TaskFilter
+
+logger = logging.getLogger(__name__)
 
 
 class TaskPipeline:
@@ -19,17 +22,15 @@ class TaskPipeline:
         """Итерация по фильтрам конвейера."""
         return iter(self.filters)
 
-    def process(self, tasks: list[Task],
-                verbose: bool = True) -> list[Task]:
+    def process(self, tasks: list[Task]) -> list[Task]:
         """Применяет все фильтры последовательно и возвращает результат.
 
-        На каждом шаге выводит имя фильтра и промежуточный результат
-        (если verbose=True, по умолчанию как в ЛР 8).
+        Каждый шаг пишется в журнал на уровне DEBUG: имя фильтра и
+        сколько задач осталось. В консоли это видно только с флагом -v.
         """
+        logger.debug("Конвейер: %d фильтров, задач на входе: %d",
+                     len(self.filters), len(tasks))
         for x in self.filters:
             tasks = x(tasks)
-            if verbose:
-                print("\n", "фильтр:", x.__name__)
-                print("\n", "промежуточный результат:", tasks)
-                print("-" * 60)
+            logger.debug("[%s] осталось: %d", x.__name__, len(tasks))
         return tasks

@@ -1,8 +1,11 @@
 """Класс-анализатор TaskBoard: доска задач с историей применённых фильтров."""
 
+import logging
 from typing import Any
 
 from ..factories import Task, TaskFilter
+
+logger = logging.getLogger(__name__)
 
 
 class TaskBoard:
@@ -30,6 +33,8 @@ class TaskBoard:
         """Применяет фильтр к доске, мутирует её и пишет имя в историю."""
         self._tasks = filter_func(self._tasks)
         self._history.append(filter_func.__name__)
+        logger.debug("[%s] осталось: %d", filter_func.__name__,
+                     len(self._tasks))
         return self._tasks
 
     def history(self) -> list[str]:

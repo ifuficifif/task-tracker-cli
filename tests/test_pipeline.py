@@ -1,7 +1,6 @@
 """Дымовые тесты класса TaskPipeline."""
 
-import contextlib
-import io
+import logging
 import sys
 import unittest
 from pathlib import Path
@@ -42,31 +41,32 @@ class TestTaskPipeline(unittest.TestCase):
 
     def test_process_result(self):
         pipe = TaskPipeline(make_filters())
-        with contextlib.redirect_stdout(io.StringIO()):
-            result = pipe.process(TASKS)
+        result = pipe.process(TASKS)
         self.assertEqual([t["n"] for t in result], ["3"])
 
     def test_process_logs_each_step(self):
         pipe = TaskPipeline(make_filters())
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
+        with self.assertLogs("tasktracker.pipeline.processor",
+                             level=logging.DEBUG) as cm:
             pipe.process(TASKS)
-        out = buf.getvalue()
+        out = "\n".join(cm.output)
+        self.assertTrue(all(r.levelname == "DEBUG" for r in cm.records))
         for name in ("pfilter", "sfilter", "dfilter"):
-            self.assertIn(f"фильтр: {name}", out)
+            self.assertIn(f"[{name}]", out)
 
     def test_empty_pipeline_returns_input(self):
         pipe = TaskPipeline([])
         self.assertEqual(len(pipe), 0)
         self.assertEqual(pipe.process(TASKS), TASKS)
 
-    def test_process_quiet_mode_prints_nothing(self):
+    def test_process_does_not_print(self):
+        import contextlib
+        import io
         pipe = TaskPipeline(make_filters())
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            result = pipe.process(TASKS, verbose=False)
+            pipe.process(TASKS)
         self.assertEqual(buf.getvalue(), "")
-        self.assertEqual([t["n"] for t in result], ["3"])
 
 
 if __name__ == "__main__":

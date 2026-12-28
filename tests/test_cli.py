@@ -14,7 +14,7 @@ LOG = ROOT / "data" / "app.log"
 SAMPLE = ROOT / "data" / "input.json"
 LOG_LINE = re.compile(
     r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] "
-    r"\[(INFO|WARNING|ERROR)\] .+")
+    r"\[(DEBUG|INFO|WARNING|ERROR)\] .+")
 
 
 def run_cli(*args):
@@ -43,7 +43,7 @@ class TestCli(unittest.TestCase):
         result = run_cli("-i", SAMPLE, "-o", out, "--min-priority", "4")
         self.assertEqual(result.returncode, 0)
         self.assertTrue(out.exists())
-        self.assertIn("(6 задач)", result.stdout)
+        self.assertIn("(6 задач)", result.stderr)
 
     def test_output_directory_is_created(self):
         out = self.dir / "a" / "b" / "out.json"
@@ -68,7 +68,7 @@ class TestCli(unittest.TestCase):
         out = self.dir / "out.json"
         result = run_cli("-i", empty, "-o", out)
         self.assertEqual(result.returncode, 0)
-        self.assertIn("Предупреждение", result.stderr)
+        self.assertIn("[WARNING]", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
     def test_broken_json_gives_code_3(self):
@@ -88,6 +88,21 @@ class TestCli(unittest.TestCase):
         result = run_cli("-i", SAMPLE, "-m", "stats")
         self.assertEqual(result.returncode, 0)
         self.assertIn("Количество задач: 10", result.stdout)
+
+    def test_verbose_flag_controls_console_debug(self):
+        out = self.dir / "out.json"
+        quiet = run_cli("-i", SAMPLE, "-o", out)
+        loud = run_cli("-i", SAMPLE, "-o", out, "-v", "--min-priority", "4")
+        self.assertNotIn("[DEBUG]", quiet.stderr)
+        self.assertIn("[INFO]", quiet.stderr)
+        self.assertIn("[DEBUG]", loud.stderr)
+        self.assertIn("[pfilter]", loud.stderr)
+
+    def test_debug_goes_to_file_even_without_verbose(self):
+        before = len(log_lines())
+        run_cli("-i", SAMPLE, "-o", self.dir / "out.json")
+        new = "\n".join(log_lines()[before:])
+        self.assertIn("[DEBUG]", new)
 
     def test_log_has_enough_formatted_records(self):
         before = len(log_lines())
