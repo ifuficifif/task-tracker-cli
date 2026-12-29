@@ -6,38 +6,33 @@
 
 ## Как проводилась отладка
 
-Отладчик - `pdb` (точки останова `b`, шаги `n`/`s`, просмотр переменных `p`, стек `where`).
-`print` для поиска багов не добавлялся. Командные файлы и полные протоколы сессий лежат в
-`debug/sessions/` (`bugN_*.cmd` - команды, `bugN_*.txt` - вывод).
-Повторить любую сессию:
+Отладка выполнялась в IDE (PyCharm / VS Code): запуск скрипта в режиме Debug, точки останова
+на строках из столбца «Где», пошаговое выполнение (Step Over - F10 в VS Code и F8 в PyCharm,
+Step Into - F11 и F7), просмотр значений в окне Variables и выражений в окне Watch
+(Evaluate Expression). `print` для поиска багов не добавлялся.
 
-```bash
-python -m pdb debug/closure_2_buggy.py < debug/sessions/bug1_priority.cmd
-```
-
-Все семь сессий записаны скриптами через `pdb`; в IDE (PyCharm/VS Code) те же
-точки останова ставятся на строки из столбца «Где».
+В VS Code запуск настроен в `.vscode/launch.json` (конфигурация «Отладка: багнутый скрипт»,
+клавиша F5). Номера строк относятся к `debug/closure_2_buggy.py`.
 
 ## Сводная таблица
 
-| № | Где (строка) | Как проявился | Как нашёл | Исправление |
-|---|--------------|---------------|-----------|-------------|
-| 1 | `create_priority_filter`, 31 | Фильтр «приоритет >= 5» оставляет задачи с приоритетом 3 и 4 и отбрасывает 7 и 9 | Точка останова на 31, `p [(t['priority'], t['priority'] <= min_priority) ...]` показала `(7, False)`, `(9, False)`, `(3, True)` | `<=` заменено на `>=` |
-| 2 | `create_status_filter`, 39 | Тест 2: найдено 4 задачи вместо 5 | Точка останова на 39, `p [(repr(t['status']), t['status'] == status) ...]`: у первой задачи `'open '` даёт `False` | `t.get('status', '').strip() == status` |
-| 3 | `create_deadline_filter`, 47 | `KeyError: 'days_left'` в тесте 3 | Точка останова на 47, `p [t['title'] for t in tasks if 'days_left' not in t]` вернуло `['Задача без дедлайна']`; `where` показал вызов из строки 206 | `t.get('days_left', float('inf')) <= days_left` - задача без срока в фильтр «срок <= N» не попадает |
-| 4 | `create_pipeline`, 56 | Фильтры применяются в обратном порядке | Точка останова на 56: `p [f.__name__ ...]` - порядок `priority`, `status`; после двух `n` `p f.__name__` показал `status_filter('open')` первым | `reversed(filters)` заменено на `filters` |
-| 5 | `TaskBoard.__init__`, 112 | После `TASKS.append(...)` в доске 7 задач вместо 6 | Точка останова на 112, после `n`: `p self._tasks is tasks` вернуло `True` - один и тот же объект | `self._tasks = list(tasks)` |
-| 6 | `TaskBoard.__call__`, 117-118 | `history()` всегда `[]` | Точка останова на 117: `p self._history` -> `[]`; после двух `n` переменная `name` посчитана, но метод завершается (`--Return--` -> `None`) без записи в историю | Добавлено `self._history.append(name)` |
-| 7 | `TaskPipeline.process`, 157-158 | Конвейер применяет только первый фильтр: в логе только `[priority_filter(>=5)]`, строка `[FINAL]` не печатается | Точка останова на 153 и шаги `n`: после первой итерации выполняется `return current` (строка 157), `p len(self._filters), len(current)` -> `(2, 5)` | `return current` перенесён после цикла (на уровень `for`) |
+| № | Где (строка) | Как проявился | Как найден (точка останова и что смотрел) | Исправление |
+|---|--------------|---------------|-------------------------------------------|-------------|
+| 1 | `create_priority_filter`, 31 | Фильтр «приоритет >= 5» оставляет задачи с приоритетом 3 и 4 и отбрасывает 7 и 9 | Точка останова на 31. В Watch: `[(t['priority'], t['priority'] <= min_priority) for t in tasks]` - у приоритетов 7 и 9 значение `False`, у 3 и 4 `True` | `<=` заменено на `>=` |
+| 2 | `create_status_filter`, 39 | Тест 2: найдено 4 задачи вместо 5 | Точка останова на 39. В Watch: `[(repr(t['status']), t['status'] == status) for t in tasks]` - у первой задачи `'open '` даёт `False` | `t.get('status', '').strip() == status` |
+| 3 | `create_deadline_filter`, 47 | `KeyError: 'days_left'` в тесте 3 | Точка останова на 47. В Watch: `[t['title'] for t in tasks if 'days_left' not in t]` - вернуло `['Задача без дедлайна']`. На Step Over возникает исключение, в стеке вызовов (Call Stack) видна строка 206 | `t.get('days_left', float('inf')) <= days_left` - задача без срока в фильтр «срок <= N» не попадает |
+| 4 | `create_pipeline`, 56 | Фильтры применяются в обратном порядке | Точка останова на 56. В Variables `filters`: `priority_filter`, затем `status_filter`. После двух Step Over в переменной `f` первым оказывается `status_filter('open')` | `reversed(filters)` заменено на `filters` |
+| 5 | `TaskBoard.__init__`, 112 | После `TASKS.append(...)` в доске 7 задач вместо 6 | Точка останова на 112, один Step Over. В Watch: `self._tasks is tasks` - `True`, то есть доска хранит тот же объект списка | `self._tasks = list(tasks)` |
+| 6 | `TaskBoard.__call__`, 117-118 | `history()` всегда `[]` | Точка останова на 117. В Watch: `self._history` - `[]`. После двух Step Over переменная `name` вычислена, но метод завершается и возвращает `None`, а в историю ничего не записано | Добавлено `self._history.append(name)` |
+| 7 | `TaskPipeline.process`, 153-158 | Конвейер применяет только первый фильтр: в консоли только `[priority_filter(>=5)]`, строка `[FINAL]` не печатается | Точка останова на 153. После первой итерации (три Step Over) отладчик переходит на `return current` (строка 157) и выходит из метода. В Watch: `len(self._filters), len(current)` - `(2, 5)`: фильтров два, применён один | `return current` перенесён после цикла |
 
 ## Подробности по каждому багу
 
 ### Баг 1. Неверный оператор сравнения (строка 31)
 Имя замыкания `priority_filter(>=5)` и docstring говорят «не ниже», а код делал «не выше».
-Остановка в `priority_filter`, `min_priority = 5`. Вывод `pdb`:
+Остановка в `priority_filter` при `min_priority = 5`. Результат выражения из Watch:
 
 ```
-(Pdb) p [(t['priority'], t['priority'] <= min_priority) for t in tasks]
 [(5, True), (7, False), (3, True), (5, True), (9, False), (4, True)]
 ```
 
@@ -48,28 +43,24 @@ python -m pdb debug/closure_2_buggy.py < debug/sessions/bug1_priority.cmd
 
 ### Баг 2. Лишний пробел в статусе (строка 39)
 ```
-(Pdb) p [(t['title'], repr(t['status']), t['status'] == status) for t in tasks]
 [('Написать отчёт', "'open '", False), ('Исправить баг', "'open'", True), ...
 ```
 Пробел виден только через `repr`.
 
 ### Баг 3. Отсутствует ключ `days_left` (строка 47)
 ```
-(Pdb) p [t['title'] for t in tasks if 'days_left' not in t]
 ['Задача без дедлайна']
-(Pdb) n
 KeyError: 'days_left'
 ```
 
 ### Баг 4. Обратный порядок фильтров (строка 56)
 Docstring требует порядок слева направо. Для данных тестов результат совпал бы лишь
-случайно, но порядок важен для фильтров, зависящих друг от друга, и для истории/журнала.
-В тесте 4 в `pdb` первым применяется `status_filter('open')`.
+случайно, но порядок важен для фильтров, зависящих друг от друга. В тесте 4 в отладчике
+первым применяется `status_filter('open')`.
 
 ### Баг 5. Нет копии списка (строка 112)
 ```
-(Pdb) p self._tasks is tasks
-True
+self._tasks is tasks  ->  True
 ```
 Доска хранит ссылку на внешний список и меняется вместе с ним.
 
@@ -79,12 +70,9 @@ True
 
 ### Баг 7. `return` внутри цикла (строка 157)
 ```
-(Pdb) n
 [priority_filter(>=5)] осталось задач: 5
-> closure_2_buggy.py(157)process()
 -> return current
-(Pdb) p len(self._filters), len(current)
-(2, 5)
+len(self._filters), len(current)  ->  (2, 5)
 ```
 Второй фильтр не выполняется, строка `[FINAL]` недостижима. Дополнительно после исправления
 метод возвращает `current` даже при пустом списке фильтров (раньше возвращал `None`).
@@ -93,5 +81,5 @@ True
 
 Скрипт `debug/closure_2_fixed.py` печатает ожидаемые значения во всех 7 тестах
 (4, 5, 3, 4, 6, непустая история, список). Для каждого бага есть автотест
-(`python -m unittest tests.test_closure_2_fixed`): на исправленном скрипте проходят все 9
+(`python -m pytest tests/test_closure_2_fixed.py`): на исправленном скрипте проходят все 9
 тестов, на исходном падают 9 из 9 (7 failures и 2 errors).
