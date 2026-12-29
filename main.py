@@ -62,7 +62,7 @@ class DataFormatError(ValueError):
 def fail(message: str, code: int) -> int:
     """Сообщает об ошибке (консоль и журнал) и возвращает код выхода."""
     logger.error(message)
-    logger.info("Завершено с кодом %d", code)
+    logger.info("Завершено с ошибкой, код завершения: %d", code)
     return code
 
 
@@ -275,7 +275,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         logger.info("Результат сохранён: %s (%d задач)",
                     output_path, len(result))
 
-    logger.info("Завершено успешно")
+    logger.info("Завершено успешно, код завершения: %d", EXIT_OK)
     return EXIT_OK
 
 

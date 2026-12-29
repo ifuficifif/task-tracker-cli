@@ -59,3 +59,17 @@ def test_cli_returns_0_and_saves_result(tasks_file, tmp_path, isolated_log):
                      "--min-priority", "5"])
     assert code == 0
     assert out.exists()
+
+
+def test_cli_logs_exit_code_on_error(tmp_path, isolated_log, caplog):
+    with caplog.at_level("INFO"):
+        cli.main(["-i", str(tmp_path / "nope.json"),
+                  "-o", str(tmp_path / "out.json")])
+    assert "код завершения: 1" in caplog.text
+
+
+def test_cli_logs_exit_code_on_success(tasks_file, tmp_path, isolated_log,
+                                       caplog):
+    with caplog.at_level("INFO"):
+        cli.main(["-i", str(tasks_file), "-o", str(tmp_path / "out.json")])
+    assert "код завершения: 0" in caplog.text
