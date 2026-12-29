@@ -9,3 +9,8 @@ data/app.log
 *.prof
 *.out
 profile_*.txt
+
+# тесты и покрытие
+.coverage
+htmlcov/
+.pytest_cache/
