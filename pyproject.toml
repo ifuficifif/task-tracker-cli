@@ -10,3 +10,14 @@ requires-python = ">=3.9"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "src"]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", "debug/*", "profiling.py"]
+
+[tool.coverage.report]
+show_missing = true
