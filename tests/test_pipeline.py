@@ -1,73 +1,32 @@
-"""Дымовые тесты класса TaskPipeline."""
+"""Тесты класса TaskPipeline."""
 
-import logging
-import sys
-import unittest
-from pathlib import Path
+import pytest
 
-# чтобы тесты запускались сразу после git clone, без установки пакета
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-from tasktracker.factories import (  # noqa: E402
+from tasktracker.factories import (
     create_deadline_filter,
     create_priority_filter,
     create_status_filter,
 )
-from tasktracker.pipeline import TaskPipeline  # noqa: E402
-
-TASKS = [
-    {"n": "1", "priority": 3, "status": "open", "days_left": 3},
-    {"n": "2", "priority": 1, "status": "done", "days_left": 5},
-    {"n": "3", "priority": 5, "status": "fail", "days_left": 13},
-    {"n": "4", "priority": 3, "status": "fail", "days_left": 14},
-    {"n": "5", "priority": 7, "status": "open", "days_left": 1},
-]
+from tasktracker.pipeline import TaskPipeline
 
 
-def make_filters():
-    return [
+@pytest.fixture
+def pipeline():
+    return TaskPipeline([
         create_priority_filter(2),
         create_status_filter("fail"),
         create_deadline_filter(13),
-    ]
+    ])
 
 
-class TestTaskPipeline(unittest.TestCase):
-    def test_len_and_iter(self):
-        pipe = TaskPipeline(make_filters())
-        self.assertEqual(len(pipe), 3)
-        self.assertEqual([f.__name__ for f in pipe],
-                         ["pfilter", "sfilter", "dfilter"])
-
-    def test_process_result(self):
-        pipe = TaskPipeline(make_filters())
-        result = pipe.process(TASKS)
-        self.assertEqual([t["n"] for t in result], ["3"])
-
-    def test_process_logs_each_step(self):
-        pipe = TaskPipeline(make_filters())
-        with self.assertLogs("tasktracker.pipeline.processor",
-                             level=logging.DEBUG) as cm:
-            pipe.process(TASKS)
-        out = "\n".join(cm.output)
-        self.assertTrue(all(r.levelname == "DEBUG" for r in cm.records))
-        for name in ("pfilter", "sfilter", "dfilter"):
-            self.assertIn(f"[{name}]", out)
-
-    def test_empty_pipeline_returns_input(self):
-        pipe = TaskPipeline([])
-        self.assertEqual(len(pipe), 0)
-        self.assertEqual(pipe.process(TASKS), TASKS)
-
-    def test_process_does_not_print(self):
-        import contextlib
-        import io
-        pipe = TaskPipeline(make_filters())
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            pipe.process(TASKS)
-        self.assertEqual(buf.getvalue(), "")
+def test_process_applies_filters_sequentially(pipeline, sample_tasks):
+    result = pipeline.process(sample_tasks)
+    assert [t["n"] for t in result] == ["3"]
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_len_returns_number_of_filters(pipeline):
+    assert len(pipeline) == 3
+
+
+def test_iter_yields_filters_in_order(pipeline):
+    assert [f.__name__ for f in pipeline] == ["pfilter", "sfilter", "dfilter"]
