@@ -32,6 +32,8 @@ task-tracker-cli/
 ├── REPORT.md                    # отчёт ЛР 10
 ├── REPORT_DEBUGGING.md          # отчёт по отладке (ЛР 11)
 ├── REPORT_PROFILING.md          # отчёт по профилированию (ЛР 11)
+├── REPORT_COVERAGE.md           # отчёт о покрытии кода (ЛР 12)
+├── docs/coverage_html.png       # скриншот HTML-отчёта coverage
 ├── profiling.py                 # cProfile + timeit
 ├── .gitignore
 ├── data/
@@ -64,6 +66,8 @@ task-tracker-cli/
     ├── test_decorators.py
     ├── test_analyzers.py
     ├── test_pipeline.py
+    ├── conftest.py              # общие фикстуры
+    ├── test_edge_cases.py
     ├── test_logger.py
     ├── test_closure_2_fixed.py
     └── test_cli.py
@@ -160,13 +164,40 @@ JSON-массив задач. У каждой задачи должны быть
 Журнал работы пишется в `data/app.log` в формате
 `[YYYY-MM-DD HH:MM:SS] [LEVEL] сообщение` (уровни DEBUG, INFO, WARNING, ERROR), подробности в разделе «Логирование».
 
-## 9. Как запустить тесты
+## 9. Тестирование
+
+Тесты написаны на pytest (тесты на unittest из ЛР 10-11 pytest запускает сам).
 
 ```bash
-python -m unittest discover tests -v
+pip install -r requirements.txt     # pytest и coverage (только для тестов)
+pytest tests/ -v                    # все тесты (64)
+pytest tests/test_factories.py -v   # только фабрики
 ```
 
-Тестов 50, внешних библиотек не требуется.
+| Файл | Что проверяет |
+|---|---|
+| `tests/test_factories.py` | фабрики фильтров, параметризация, граничные значения |
+| `tests/test_decorators.py` | `log_calls`, `count_calls`, `retry`, `functools.wraps` |
+| `tests/test_analyzers.py` | `TaskBoard`: `__len__`, `__call__`, `__str__`, `summary()` |
+| `tests/test_pipeline.py` | `TaskPipeline`: `process()`, `__len__`, `__iter__` |
+| `tests/test_edge_cases.py` | пустые данные, нет поля, битый файл, исключения, коды выхода |
+| `tests/conftest.py` | общие фикстуры (`sample_tasks`, `tasks_file`, `isolated_log`) |
+
+Тесты независимы: каждый получает свежие данные из фикстур, журнал CLI в тестах пишется
+во временную папку.
+
+## 9.1. Покрытие кода
+
+```bash
+coverage run -m pytest tests/ -v
+coverage report
+coverage html          # откройте htmlcov/index.html в браузере
+```
+
+Результат: **84%** (292 строки, 46 не покрыты). Хуже всего покрыт `main.py` (70%):
+режимы `analyze`/`stats` и ветки ошибок проверяют только subprocess-тесты, которые
+coverage не видит. Полный вывод и анализ - `REPORT_COVERAGE.md`, скриншот HTML-отчёта -
+`docs/coverage_html.png`.
 
 ## 10. Логирование
 
