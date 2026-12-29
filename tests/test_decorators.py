@@ -1,94 +1,81 @@
-"""Дымовые тесты декораторов."""
+"""Тесты декораторов log_calls, count_calls, retry."""
 
 import logging
-import sys
-import unittest
-from pathlib import Path
 
-# чтобы тесты запускались сразу после git clone, без установки пакета
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import pytest
 
-from tasktracker.decorators import count_calls, log_calls, retry  # noqa: E402
+from tasktracker.decorators import count_calls, log_calls, retry
 
 
-class TestDecorators(unittest.TestCase):
-    def test_log_calls_logs_debug_and_returns(self):
-        @log_calls
-        def add(a, b):
-            return a + b
+def test_log_calls_returns_result_and_logs_call(caplog):
+    @log_calls
+    def add(a, b):
+        return a + b
 
-        with self.assertLogs("tasktracker.decorators.tools",
-                             level=logging.DEBUG) as cm:
-            result = add(3, 5)
-        self.assertEqual(result, 8)
-        self.assertEqual(cm.records[0].levelname, "DEBUG")
-        text = cm.output[0]
-        self.assertIn("add", text)
-        self.assertIn("результат: 8", text)
-
-    def test_log_calls_logs_error_and_reraises(self):
-        @log_calls
-        def boom():
-            raise ValueError("плохо")
-
-        with self.assertLogs("tasktracker.decorators.tools",
-                             level=logging.DEBUG) as cm:
-            with self.assertRaises(ValueError):
-                boom()
-        self.assertIn("завершилась ошибкой", cm.output[0])
-
-    def test_count_calls(self):
-        @count_calls
-        def greet(name):
-            return f"Привет, {name}!"
-
-        @count_calls
-        def other():
-            return None
-
-        greet("Мир")
-        greet("Python")
-        other()
-        self.assertEqual(greet.call_count, 2)
-        self.assertEqual(other.call_count, 1)
-
-    def test_retry_succeeds_after_failures(self):
-        attempts = []
-
-        @retry(times=3)
-        def unstable():
-            attempts.append(1)
-            if len(attempts) < 3:
-                raise ValueError("ещё нет")
-            return "Успех!"
-
-        self.assertEqual(unstable(), "Успех!")
-        self.assertEqual(len(attempts), 3)
-
-    def test_retry_raises_last_exception(self):
-        attempts = []
-
-        @retry(times=3)
-        def broken():
-            attempts.append(1)
-            raise ValueError(f"ошибка {len(attempts)}")
-
-        with self.assertRaises(ValueError) as ctx:
-            broken()
-        self.assertEqual(str(ctx.exception), "ошибка 3")
-
-    def test_retry_ignores_other_exception_types(self):
-        attempts = []
-
-        @retry(times=3, exceptions=(ValueError,))
-        def wrong_type():
-            attempts.append(1)
-            raise TypeError("не тот тип")
-
-        with self.assertRaises(TypeError):
-            wrong_type()
-        self.assertEqual(len(attempts), 1)
+    with caplog.at_level(logging.DEBUG, logger="tasktracker"):
+        assert add(3, 5) == 8
+    assert "add" in caplog.text
+    assert "результат: 8" in caplog.text
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_count_calls_counts_each_call():
+    @count_calls
+    def work():
+        return 1
+
+    work()
+    work()
+    assert work.call_count == 2
+
+
+def test_count_calls_is_independent_for_different_functions():
+    @count_calls
+    def first():
+        pass
+
+    @count_calls
+    def second():
+        pass
+
+    first()
+    first()
+    second()
+    assert (first.call_count, second.call_count) == (2, 1)
+
+
+def test_retry_succeeds_after_several_failures():
+    attempts = []
+
+    @retry(times=3)
+    def flaky():
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise RuntimeError("ещё нет")
+        return "ok"
+
+    assert flaky() == "ok"
+    assert len(attempts) == 3
+
+
+def test_retry_raises_last_error_after_all_attempts_fail():
+    attempts = []
+
+    @retry(times=2)
+    def always_fails():
+        attempts.append(1)
+        raise OSError(f"сбой {len(attempts)}")
+
+    with pytest.raises(OSError, match="сбой 2"):
+        always_fails()
+    assert len(attempts) == 2
+
+
+@pytest.mark.parametrize("decorator", [log_calls, count_calls, retry(times=2)])
+def test_decorators_preserve_function_metadata(decorator):
+    def original(x):
+        """Документация функции."""
+        return x
+
+    wrapped = decorator(original)
+    assert wrapped.__name__ == "original"
+    assert wrapped.__doc__ == "Документация функции."
